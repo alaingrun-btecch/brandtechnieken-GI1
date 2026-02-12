@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Exam Quiz</title>
+<style>
+body { font-family: Arial, sans-serif; background:#f6f7fb; margin:0; }
+.container { max-width: 900px; margin: 40px auto; background:#fff; padding: 24px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+h1, h2 { margin-top:0; }
+.hidden { display:none; }
+.btn { padding:12px 18px; border:none; border-radius:6px; cursor:pointer; background:#4f46e5; color:#fff; font-size:16px; }
+.btn:disabled { opacity:.6; cursor:not-allowed; }
+.question { margin-bottom:20px; padding:16px; border:1px solid #e5e7eb; border-radius:8px; }
+.question h3 { margin:0 0 10px; }
+.options label { display:block; padding:8px; margin-bottom:6px; border:1px solid #e5e7eb; border-radius:6px; cursor:pointer; }
+.review.correct { background:#dcfce7; padding:10px; margin-bottom:10px; border-radius:6px; }
+.review.incorrect { background:#fee2e2; padding:10px; margin-bottom:10px; border-radius:6px; }
+.alert { padding:12px; background:#fee2e2; border:1px solid #fecaca; border-radius:6px; margin-bottom:16px; }
+.lang { margin-bottom: 6px; }
+.lang.fr { color: #1e3a8a; } /* subtle blue for French */
+.lang.nl { color: #15803d; } /* subtle green for Dutch */
+.options label { display: block; padding: 8px; border: 1px solid #e5e7eb; border-radius: 6px; margin-bottom: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="container">
+
+
+
+<!-- WELCOME PAGE -->
+<section id="welcome">
+  <label for="studentName">
+    <div class="lang fr" style="color:#1e40af; font-weight:600;">FR: Entrer votre nom :</div>
+    <div class="lang nl" style="color:#16a34a; font-weight:500;">NL: Vul uw naam :</div>
+  </label>
+  <input type="text" id="studentName" placeholder="Your name" style="width:100%; padding:10px; margin-bottom:16px;">
+
+  <h1>
+    <div class="lang fr" style="color:#1e40af; font-weight:600;">Instruction examen</div>
+    <div class="lang nl" style="color:#16a34a; font-weight:500;">Exameninstructies</div>
+  </h1>
+
+  <ul>
+    <li>
+      <div class="lang fr" style="color:#1e40af;">+2 points — Bonne réponse</div>
+      <div class="lang nl" style="color:#16a34a;">+2 punten — Correct antwoord</div>
+    </li>
+    <li>
+      <div class="lang fr" style="color:#1e40af;">-1 point — Mauvaise réponse</div>
+      <div class="lang nl" style="color:#16a34a;">-1 punt — Fout antwoord</div>
+    </li>
+    <li>
+      <div class="lang fr" style="color:#1e40af;">0 point — Pas de réponse</div>
+      <div class="lang nl" style="color:#16a34a;">0 punt — Geen antwoord</div>
+    </li>
+    <li>
+      <div class="lang fr" style="color:#1e40af;">Minimum 80% de l'examen doit être rempli pour terminer</div>
+      <div class="lang nl" style="color:#16a34a;">Minimaal 80% van het examen moet beantwoord zijn om te voltooien</div>
+    </li>
+    <li>
+      <div class="lang fr" style="color:#1e40af;">!!! QUITTER LA TAB TERMINERA L'EXAMEN !!!</div>
+      <div class="lang nl" style="color:#16a34a;">!!! HET SLUITEN VAN HET TABBLAD ZAL HET EXAMEN BEËINDIGEN !!!</div>
+    </li>
+  </ul>
+
+<button id="startBtn" class="btn" disabled 
+        style="background:#1e40af; font-weight:700; padding:12px 18px;">
+  <div class="lang fr" style="color:#000000;">Commencer</div>
+  <div class="lang nl" style="color:#ffffff;">Starten</div>
+</button>
+
+
+  <p id="nameError" class="hidden" style="color:#dc2626; margin-top:8px; font-weight:bold;">
+    <div class="lang fr">Veuillez entrer votre nom pour commencer l'examen.</div>
+    <div class="lang nl">Vul uw naam in om het examen te starten.</div>
+  </p>
+
+  <div id="alreadyTaken" class="alert hidden">
+    <div class="lang fr">Vous avez déjà fait cette examen</div>
+    <div class="lang nl">U heeft dit examen al gemaakt</div>
+  </div>
+</section>
+
+
+<!-- QUIZ PAGE -->
+<section id="quiz" class="hidden">
+<h2>Réponds aux questions</h2>
+<form id="quizForm"></form>
+<button id="submitBtn" class="btn">Soumettre l'examen</button>
+<p id="saveError" class="hidden" 
+   style="color:#dc2626; margin-top:8px; font-weight:bold;">
+Erreur lors de l'enregistrement.
+</p>
+
+<p id="failMsg" class="hidden" style="color:#dc2626; margin-top:12px; font-weight:bold;"></p>
+<p id="progressMsg" style="margin-top:6px; color:#374151;"></p>
+</section>
+
+<!-- RESULTS PAGE -->
+<section id="results" class="hidden">
+<h2>Résultat</h2>
+<p id="scoreText"></p>
+</section>
+
+</div>
+
+
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+
+<script>
+
+// Extract createClient from the global supabase object
+const { createClient } = window.supabase;
+
+// Create your client (rename it to avoid name conflict)
+const supabaseClient = createClient(
+  "https://ywnewbdkbevdhpjhflyq.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3bmV3YmRrYmV2ZGhwamhmbHlxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA3MzEwMTEsImV4cCI6MjA4NjMwNzAxMX0.xoi2a0UG-9Lcy4gQ0-6OFL5p9Kldpw-btRyzF81JIT8"
+);
+
+
+
+// ---------------- CONFIG ----------------
+const STORAGE_KEY = "exam_attempted";
+const TAB_KEY = "tab_violation";
+const TIME_LIMIT_ATTEMPT = 1000 * 8; 
+const TIME_LIMIT_TAB = 1000 * 8;
+const POINTS_CORRECT = 2;
+const POINTS_WRONG = -1;
+const MIN_COMPLETION = 0.8;
+const RESULT_KEY = "exam_result";
+const RESULT_TIME_LIMIT = 1000 * 8; 
+const SITE_NAME = "Brandertechniek GI"; 
+let studentName = "";
+
+// ---------------- QUESTIONS ----------------
+ const questions = [
+
+  { text: "FR: Que signifie la mention G25 sur la plaque signalétique d'une chaudière ?    NL: De vermelding G25 op een identificatieplaatje van een verwarmingsketel betekent dat :",
+   choices: ["FR: Que la chaudière est conçue pour fonctionner au gaz de type L NL: Het gaat om een verwarmingsketel ontworpen om te kunnen werken met gas van het type L", "FR: Que le gaz est distribué à une pression de 25 mbar NL: Het gas met een druk 25 mbar aangevoerd wordt", "FR: Que le gaz distribué est plus riche que 25% NL: Het aangevoerde gas rijker is dan 25%"],
+   correct: 0 },
+  { text: "FR: Qu'est-ce qu'un gaz naturel du groupe H ? NL: Aardgas van groep H is aardgas :",
+   choices: ["FR: Un gaz naturel rendu odorant par l'adjonction de mercaptan NL: Dat geurend gemaakt is door toevoeging van mercaptaan", "FR: Un gaz à haut pouvoir calorifique(H=high) NL: Met hoge calorische waarde(H=high)", "FR: Un gaz naturel rendu plus lourd que les autres NL: Dat zwaarder gemaakt is dan de andere"],
+   correct: 1 },
+  { text: "FR : Qu'entend-t-on par une combustion stoechiométrique (théorique parfaite) ? NL: Een stoïchiometrische (theoretische) verbranding betekent ?",
+   choices: ["FR: Une combustion complète sans excès d'air NL: Een volledige verbranding zonder luchtovermaat", "FR: Une combustion avec un facteur d'excès d'air de 1,3 NL: Een verbranding met een conventionele factor van luchtovermaat gelijk aan 1,3", "FR: Une combustion effectuée dans un laboratoire avec un gaz du type G4 NL: een verbranding uitgevoerd in een laboratorium met een gas van het type G4"],
+   correct: 0 },
+  { text: "FR: Comment mesure-t-on un neutre ? NL: Hoe meet men een nulleider uit ?",
+   choices: ["FR: On le mesure entre conducteurs NL: Men meet hem tussen de geleiders", "FR: On le mesure entre un conducteur et la terre NL: Men meet hem tussen een geleider en de aarding", "FR: On mesure un conducteur en série NL: Men meet een geleider in serie"],
+   correct: 1 },
+  { text: "FR: Quel est le rôle du transformateur d'isolement ? NL: Wat is de rol van een scheidingstransformator ?",
+   choices: ["FR: D'éviter un court-cicruit NL: Een kortsluiting vermijden", "FR: De créer un nouveau réseau avec une phase et un neutre raccordé à la terre NL: Een nieuw net aanmaken met een fase en een nulleider, welke aangesloten is op de aarding", "FR: De réaliser une terre NL: Een aarding maken"],
+   correct: 1 },
+  { text: "FR: La pression nominale du gaz naturel mesurée après le compteur de gaz dans un logement privé s'élève approximativement ? NL: De nominale aardgasdruk gemeten na de gasteller bij een particuliere woning bedraagt ongeveer ?",
+   choices: ["FR: Entre 0 mbar et 100 mbar NL: Tussen 0 mbar en 100 mbar", "FR: 20 ou 25 mbar NL: 20 of 25 mbar", "FR: 20, 25 ou 37 mbar NL: 20, 25 of 37 mbar"],
+   correct: 1 },
+  { text: "FR: Quelle est la meillieure attitude à prendre si vous constatez que le TTB d'une chaudière est défectueux ? NL: Welke houding kan u best aannemen, wanneer u vaststelt dat de TTB van een verwarmingsketel defect is ?",
+   choices: ["FR: Laisser l'appareil en panne et commander une pièce d'origine. Remplacer le TTB ultérieurement NL: Het toestel niet herstellen en een origineel onderdeel bestellen. De TTB later vervangen", "FR: Remplacer le TTB existant par une pièce d'une autre marque en stock NL: De bestaande TTB vervangen door een ander merk in voorraad", "FR: Ponter le TTB et le remplacer lors du prochain entretien NL: De TTB overbruggen en bij het volgende onderhoud vervangen"],
+   correct: 0 },
+  { text: "FR: Qu'est-ce qu'un TTB ? NL: Wat is een TTB",
+   choices: ["FR: Une sécurité contre le refoulement des gaz de combustion NL: Een beveiliging tegen de terugslag van verbrandingsgassen", "FR: Un thermostat de fumée NL: Een rookgasthermostaat", "FR: Un élément du bloc gaz NL: Een element van het gasblok"],
+   correct: 0 },
+  { text: "FR: Comment mesure-t-on un thermocouple ? NL: Hoe meet men een thermokoppel uit ?",
+   choices: ["FR: En mesurant la tension NL: Door de spanning te meten", "FR: En mesurant le courant NL: Door de stroom te meten", "FR: En mesurant la résistance NL: Door de weerstand te meten"],
+   correct: 0 },
+  { text: "FR: Qu'entend-t-on par une électrode d'ionisation ? NL: Een ionisatie-elektrode is ?",
+   choices: [" FR: Une sécurité de présence de flamme NL: Een vlambeveiliging", "FR: Une sécurité contre le refoulement des gaz de combustion NL: Een beveiliging tegen de terugslag van verbrandingsgassen", "FR: Un régulateur NL: Een regelorgaan"],
+   correct: 0 },
+  { text: "FR: Quelle est une fonction d'une aquastat de sécurité surchauffe ? NL: Wat is een functie van een overhittingsbeveiliging ?",
+   choices: ["FR: De régler la température de la chaudière NL: De temperatuur van de verwarmingsketel regelen", "FR: De couper le brûleur en cas de manque d'eau dans l'installation NL: De brander uitschakelen in geval van gebrek aan water in de installatie", "FR: De permettre le maintien d'une température minimale dans la chaudière NL: Een minimumtemperatuur in de verwarmingsketel garanderen"],
+   correct: 1 },
+  { text: "FR: Comment est montée électriquement la sécurité de surchauffe en général ? NL: Het contact van de oververhittingsbeveiliging is meestal :",
+   choices: ["FR: En série avec le circulateur NL: In serie met de circulatiepomp", "FR: En parallèle avec le thermostat de réglage NL: In parallel met de regelthermostaat", "FR: Complètement indépendant NL: Volledig onafhankelijk"],
+   correct: 2 },
+  { text: "FR: Qu'entend-t-on par la puissance nominale d'une chaudière ? NL: Wat is het nominaal vermogen van een verwarmingsketel ?",
+   choices: ["FR: La quantité d'eau passant dans la chaudière durant une heure NL: De hoeveelheid cv-water die gedurende één uur door de verwarmingsketel stroomt", "FR: La quantité de chaleur qui peut être transférée au médium caloporteur par unité de temps NL: De hoeveelheid warmte die afgegeven kan worden aan het warmtegeleidend medium per tijdseenheid", "FR: La quantité de combustible consommée par le brûleur en une heure NL: De hoeveelheid brandstof verbruikt door de brander in één uur"],
+   correct: 1 },
+  { text: "FR: Qu'entend-on par le débit calorifique ? NL: Definieer calorisch debiet.",
+   choices: ["FR: C'est la quantité de gaz de combustion produite par la chaudière durant une heure NL: De hoeveelheid verbrandingsgas geproduceerd door de verwarmingsketel gedurende één uur", "FR: La quantité de chaleur qui peut être transférée au médium caloporteur par unité de temps NL: De hoeveelheid warmte die afgegeven kan worden aan het warmtegeleidend medium per tijdseenheid", "FR: La quantité d'énergie apportée au brûleur, par unité de temps NL: De hoeveelheid energie geleverd aan de brander per tijdseenheid"],
+   correct: 2 },
+  { text: "FR: Qu'entend-t-on par une chaudière à condensation ? NL: Een condensatieketel is verwarmingsketel :",
+   choices: ["FR: Une chaudière de type HR+ qui condense à basse température NL: Van het type HR+ die bij lage temperatuur condenseert", "FR: Une chaudière conçue pour permettre la condensation de la vapeur d'eau contenue dans les gaz de combustion, guelles que qoient les conditions de fonctionnement de la chaudière NL: Ontworpen om condensatie van de waterdamp in de verbrandingsgassen toe te laten, ongeacht de werkingsvoorwaarden van de verwarmingsketel", "FR: Une chaudière conçue pour récupérer la chaleur de condensation de la vapeur d'eau contenue dans les gaz de combustion, dès que la température de retour d'eau est suffisamment basse NL: Ontworpen om de condensatiewarmte van de waterdamp in de verbrandingsgassen terug te winnen, van zodra de retourwatertemperatuur voldoende laag is"],
+   correct: 2 },
+  { text: "FR: Quels paramètres sont nécessaires pour évaluer la conformité d'une chaudi`re gaz atmosphérique à la législation ? NL: Welke meetgegevens zijn er zeker nodig om de comformiteit van een ketel met niet-premixbrander te kunnen toetsen aan de wetgeving ?",
+   choices: ["FR: Le CO, Le rendement de combustion et la température des gaz de combustion et de l'air comburant NL: CO, het verbrandingrendement, de temperatuur van de verbrandingsgassen en verbrandingslucht", "FR: La température de la chaudière, le courant traversant sonde d'ionisation, la pression d'eau NL: Temperatuur van de verwarmingsketel, stroom door de ionisatiesonde, waterdruk", "FR: Le O², CO², la température extérieure NL: O², CO², buitentemperatuur"],
+   correct: 0 },
+  { text: "FR: À est due l'origine de la surchauffe d'une chaudière à condensation ? NL: De oververhitting van een condensatieketel is te wijten aan ?",
+  choices: ["FR: Une mauvaise combustion NL: Een slechte verbranding", " FR: Une mauvaise pression de cheminée NL: Een slechte schoorsteendruk", "FR: Une manque de circulation d'eau NL: Te weinig circulatie van het cv-water"],
+   correct: 2 },
+  { text: "FR: chaudière de type I2E(S)B ne démarre pas après un entretien. Le ventilateur fonctionne, mais après un certain temps il s'arrête sans qu'il y ait eu d'allumage. Que contrôlez-vous? NL: Een verwarmingsketel van het type I2E(S)B start niet op na een onderhoud. De ventilator werkt, maar na een zekere tijd stopt hij zonder dat er onsteking plaatsgevonden heeft. Wat controleert u ?",
+   choices: ["FR: Les électrodes d'allumage NL: De onstekingselektrodes", "FR La connexion correcte de la phase et du neutre NL: De correcte aansluiting van de fase en de nulleider", "FR: L'amenée d'air NL: De luchttoevoer"],
+   correct: 0 },
+  { text: "FR: Le brûleur principal ne fonctionne pas sans pour autant être en dérangement. Quelle peut en être la cause ? NL: De hoofdbrander is uitgeschakeld, maar staat niet in storing. Wat kan hiervan de oorzaak zijn ?",
+   choices: ["FR: Une pression de gaz insuffisante NL: Onvoldoende gasdruk", "FR: Un brûleur principal encrassé NL: Eeen vervuilde brander", "FR: Le thermostat de la chaudière ne reçoit aucun signal de demande de chaleur NL: De thermostaat van de verwarmingsketel ontvangt geen signaal voor warmtevraag"],
+   correct: 2 },
+  { text: "Fr: Quel est l'origine de la formation de CO ? NL: Wat is de oorzaak van CO-vorming ?",
+   choices: ["FR: Une combustion incomplète NL: Onvolledige verbranding", "FR: Une combustion avec un excès d'air NL: Verbranding met luchtovermaat", "FR: Une qualité d'oxygène (O²) trop élevé dans l'air comburant NL: Te hoge hoeveelheid zuurstof(O²) in de verbrandingslucht"],
+   correct: 0 },
+];
+
+
+
+
+
+
+// ---------------- STATE ----------------
+let terminated = false;
+
+// ---------------- ELEMENTS ----------------
+const welcome = document.getElementById('welcome');
+const quiz = document.getElementById('quiz');
+const results = document.getElementById('results');
+const startBtn = document.getElementById('startBtn');
+const quizForm = document.getElementById('quizForm');
+const submitBtn = document.getElementById('submitBtn');
+const scoreText = document.getElementById('scoreText');
+const savedResult = JSON.parse(localStorage.getItem(RESULT_KEY));
+
+const nameInput = document.getElementById("studentName");
+
+nameInput.addEventListener("input", () => {
+  if (nameInput.value.trim().length > 0) {
+    startBtn.disabled = false;
+  } else {
+    startBtn.disabled = true;
+  }
+});
+
+
+if (savedResult) {
+  const timePassed = Date.now() - savedResult.time;
+
+  if (timePassed < RESULT_TIME_LIMIT) {
+    // Show result page
+    welcome.classList.add("hidden");
+    quiz.classList.add("hidden");
+    results.classList.remove("hidden");
+
+    scoreText.textContent =
+      `Score: ${savedResult.score} / ${savedResult.maxScore} (${savedResult.percent}%)`;
+  } else {
+    // Expired → remove result
+    localStorage.removeItem(RESULT_KEY);
+  }
+}
+// ---------------- ONE ATTEMPT ONLY ----------------
+const attemptStored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+if (attemptStored) {
+  const timePassed = Date.now() - attemptStored.time;
+  if (timePassed < TIME_LIMIT_ATTEMPT) {
+    startBtn.disabled = true;
+    const failMsg = document.getElementById("failMsg");
+    failMsg.textContent = "Vous avez déjà complété l'examen";
+    failMsg.classList.remove("hidden");
+  } else {
+    localStorage.removeItem(STORAGE_KEY);
+    startBtn.disabled = false;
+  }
+}
+
+// ---------------- TAB SWITCH DETECTION ----------------
+document.addEventListener("visibilitychange", () => {
+  if (!quiz.classList.contains("hidden") && document.hidden) terminateExam();
+});
+window.addEventListener("blur", () => {
+  if (!quiz.classList.contains("hidden")) terminateExam();
+});
+
+function terminateExam() {
+  if (terminated) return;
+  terminated = true;
+  document.querySelectorAll("input").forEach(input => input.disabled = true);
+  submitBtn.disabled = true;
+  const failMsg = document.getElementById("failMsg");
+  failMsg.textContent = "Examen terminé pour avoir changé de tab";
+  failMsg.classList.remove("hidden");
+  localStorage.setItem(TAB_KEY, JSON.stringify({ time: Date.now() }));
+}
+
+// ---------------- START EXAM ----------------
+function markAttempt() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ time: Date.now() }));
+}
+
+startBtn.onclick = () => {
+  const nameError = document.getElementById("nameError");
+  const nameValue = nameInput.value.trim();
+
+  if (!nameValue) {
+    nameError.classList.remove("hidden");
+    return;
+  }
+
+  nameError.classList.add("hidden");
+
+  studentName = nameValue; // <--- save globally
+
+  markAttempt(); 
+  welcome.classList.add('hidden');
+  quiz.classList.remove('hidden');
+  renderQuestions();
+};
+
+// ---------------- RENDER ALL QUESTIONS ----------------
+function renderQuestions() {
+  quizForm.innerHTML = '';
+  questions.forEach((q, i) => {
+    const div = document.createElement('div');
+    div.className = 'question';
+
+    // Split the text
+    const [frText, nlText] = q.text.split('NL:');
+
+    div.innerHTML = `
+      <h3>Q${i + 1}</h3>
+      <div class="lang fr"><strong>FR:</strong> ${frText.trim()}</div>
+      <div class="lang nl"><strong>NL:</strong> ${nlText.trim()}</div>
+    `;
+    
+    const optionsDiv = document.createElement('div');
+    optionsDiv.className = 'options';
+
+    q.choices.forEach((choice, idx) => {
+      const [frChoice, nlChoice] = choice.split('NL:');
+      const label = document.createElement('label');
+      label.innerHTML = `
+        <input type="radio" name="q${i}" value="${idx}">
+        <div class="lang fr">${frChoice.trim()}</div>
+        <div class="lang nl">${nlChoice.trim()}</div>
+      `;
+      optionsDiv.appendChild(label);
+    });
+
+    div.appendChild(optionsDiv);
+    quizForm.appendChild(div);
+  });
+}
+
+
+// ---------------- SUBMIT EXAM ----------------
+submitBtn.onclick = async () => {
+  let score = 0;
+  let answered = 0;
+
+  questions.forEach((q, i) => {
+    const selected = document.querySelector(`input[name="q${i}"]:checked`);
+    if (selected) {
+      answered++;
+      const value = parseInt(selected.value);
+      if (value === q.correct) score += POINTS_CORRECT;
+      else score += POINTS_WRONG;
+    }
+  });
+
+  const minAnswered = Math.ceil(questions.length * MIN_COMPLETION);
+  const failMsg = document.getElementById('failMsg');
+
+  if (answered < minAnswered) {
+    failMsg.textContent = `Vous devez répondre à au moins ${minAnswered} questions avant de soumettre.`;
+    failMsg.classList.remove('hidden');
+    return;
+  }
+
+  // Make sure score is at least 0
+  score = Math.max(0, score);
+
+  const maxScore = questions.length * POINTS_CORRECT;
+  let percent = Math.round((score / maxScore) * 100);
+
+  // Make sure percent is at least 0
+  percent = Math.max(0, percent);
+
+  //---- SAVE TO SUPABASE ----//
+  const { error } = await supabaseClient
+    .from("exam_results")
+    .insert([
+      {
+        name: studentName,
+        score: score,
+        percent: percent,
+        completed_at: new Date().toISOString(),
+        exam_name: SITE_NAME,
+      }
+    ]);
+  
+  const saveError = document.getElementById("saveError");
+  if (error) {
+    console.error("Supabase error:", error);
+    saveError.classList.remove("hidden");
+    return;
+  }
+  saveError.classList.add("hidden");
+
+  // Save locally too
+  localStorage.setItem(RESULT_KEY, JSON.stringify({
+    score,
+    maxScore,
+    percent,
+    time: Date.now()
+  }));
+
+  quiz.classList.add('hidden');
+  results.classList.remove('hidden');
+  scoreText.textContent = `Score: ${score} / ${maxScore} (${percent}%)`;
+};
+
+</script>   
+</body>
+</html>
